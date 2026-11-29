@@ -24,6 +24,10 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSendingReminder, setIsSendingReminder] = useState(false);
   const [reminderSent, setReminderSent] = useState(false);
+  // סימון "טופל" / "איכותי" על ידי המנהל. ה-lead שמגיע מהדף הוא צילום מרגע הפתיחה,
+  // ולכן השינוי נשמר כאן כדי שהכפתור יתעדכן מיד, בלי לחכות לטעינה מחדש של הרשימה.
+  const [flags, setFlags] = useState({});
+  const [savingFlag, setSavingFlag] = useState(null);
   const queryClient = useQueryClient();
 
   const { data: representatives = [] } = useQuery({
@@ -48,10 +52,29 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
       setIsEditing(false);
       setConfirmDelete(false);
       setIsDeleting(false);
+      setFlags({});
     }
   }, [lead]);
 
   if (!lead) return null;
+
+  const status = flags.status ?? lead.status;
+  const isQuality = flags.is_quality ?? lead.is_quality;
+
+  const setFlag = async (name, value) => {
+    setSavingFlag(name);
+    try {
+      await db.Lead.update(lead.id, { [name]: value });
+      setFlags((prev) => ({ ...prev, [name]: value }));
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setSavingFlag(null);
+    }
+  };
+  const toggleQuality = () => setFlag('is_quality', !isQuality);
+  const toggleStatus = () => setFlag('status', status === 'טופל' ? 'טרם טופל' : 'טופל');
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -219,21 +242,41 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
                 </div>
               </div>
             )}
-            <div className="flex flex-wrap gap-3 pt-1 items-center">
-              {lead.is_quality && (
-                <span className="inline-flex items-center gap-1.5 text-xs bg-amber-50 border border-amber-200 text-amber-700 px-2.5 py-1 rounded-full">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />{t.labelQualityLead || 'ליד איכותי'}
-                </span>
-              )}
-              <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border ${
-                lead.status === 'טופל'
-                  ? 'bg-green-50 border-green-200 text-green-700'
-                  : 'bg-secondary border-border text-muted-foreground'
-              }`}>
-                {lead.status === 'טופל' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                {lead.status === 'טופל' ? (t.statusDone || 'טופל') : (t.statusPending || 'טרם טופל')}
-              </span>
-              {lead.status !== 'טופל' && lead.assigned_email && (
+            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">עדכן את הליד:</div>
+            <div className="flex flex-wrap gap-3 items-center">
+              <button
+                type="button"
+                onClick={toggleQuality}
+                disabled={savingFlag !== null}
+                aria-pressed={Boolean(isQuality)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                  isQuality
+                    ? 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
+                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-amber-300'
+                }`}
+              >
+                {savingFlag === 'is_quality'
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  : <Star className={`w-3.5 h-3.5 ${isQuality ? 'fill-amber-400 text-amber-400' : ''}`} />}
+                {t.labelQualityLead || 'ליד איכותי'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleStatus}
+                disabled={savingFlag !== null}
+                aria-pressed={status === 'טופל'}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                  status === 'טופל'
+                    ? 'bg-green-50 border-green-300 text-green-700 hover:bg-green-100'
+                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-green-300'
+                }`}
+              >
+                {savingFlag === 'status'
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  : status === 'טופל' ? <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> : <Clock className="w-3.5 h-3.5" />}
+                {status === 'טופל' ? (t.statusDone || 'טופל') : (t.statusPending || 'טרם טופל')}
+              </button>
+              {status !== 'טופל' && lead.assigned_email && (
                 <Button
                   variant="outline"
                   size="sm"
