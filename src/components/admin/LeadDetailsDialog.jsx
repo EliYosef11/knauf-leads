@@ -79,7 +79,29 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await db.Lead.update(lead.id, formData);
+      // שינוי הנציג המטפל הוא העברת ליד, לא עריכת שדה: ההרשאות והמסך "הלידים שלי" נשענים על
+      // assigned_email ולא על השם. עד 1.12.2026 נשמר כאן רק השם, והליד נשאר אצל הנציג הקודם
+      // בזמן שלוח הניהול הציג את החדש. לכן שומרים את שאר השדות, ואת ההעברה עושים דרך
+      // transfer-lead — שמעדכן שם ומייל יחד, רושם בהיסטוריית ההעברות ומודיע לנציג החדש.
+      const { assigned_to: newRepName, ...fields } = formData;
+      const newRep = representatives.find(r => r.name === newRepName);
+      const repChanged = Boolean(newRep) && newRepName !== (lead.assigned_to || '');
+
+      await db.Lead.update(lead.id, repChanged ? fields : formData);
+
+      if (repChanged) {
+        const { data, error } = await invokeFunction('transferLead', {
+          lead_id: lead.id,
+          from_rep: lead.assigned_to || '—',
+          to_rep: newRep.name,
+          to_email: newRep.email || '',
+          reason: 'הועבר על ידי מנהל',
+        });
+        // אם הפונקציה נכשלה — לפחות לא להשאיר שם ומייל שסותרים זה את זה
+        if (error || data?.error) {
+          await db.Lead.update(lead.id, { assigned_to: newRep.name, assigned_email: newRep.email || '' });
+        }
+      }
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       setIsEditing(false);
     } catch (e) {
