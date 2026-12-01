@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { db } from '@/api/db';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowRight, BarChart3, Loader2, Users, Star, CheckCircle2, Cloud, Table2 } from 'lucide-react';
+import { ArrowRight, BarChart3, Loader2, Users, Star, CheckCircle2, Table2 } from 'lucide-react';
 import AdminGuard from '../components/admin/AdminGuard';
 import KnaufLogo from '../components/lead-form/KnaufLogo';
 import { useLang } from '../hooks/useLang';
@@ -14,7 +14,7 @@ import UserBadge from '@/components/auth/UserBadge';
 
 /**
  * פילוח לידים לפי כנס (אדמין). עונה על "איזה כנס היה שווה": כמה לידים כל כנס הביא,
- * כמה מהם איכותיים, כמה טופלו וכמה הוזנו ב-CRM — ומי הגיע (תפקיד, תחום עניין, עיר).
+ * כמה מהם איכותיים וכמה טופלו — ומי הגיע (תפקיד, תחום עניין, עיר). ה-CRM לא מוצג כאן בכוונה.
  *
  * הכול מחושב בדפדפן מרשימת הלידים; אין שאילתה או טבלה נוספת.
  */
@@ -35,11 +35,8 @@ function summarize(leads) {
   const total = leads.length;
   const quality = leads.filter((l) => l.is_quality).length;
   const handled = leads.filter((l) => l.status === 'טופל').length;
-  const crm = leads.filter((l) => l.crm_entered).length;
-  // טופלו ולא סומנו כמוזנים — כולל לידים שאין מה להזין עליהם ("לא רלוונטי" אינו נשמר)
-  const crmWaiting = leads.filter((l) => l.status === 'טופל' && !l.crm_entered).length;
   const consent = leads.filter((l) => l.marketing_consent).length;
-  return { total, quality, handled, crm, crmWaiting, consent };
+  return { total, quality, handled, consent };
 }
 
 /** ספירה לפי ערך, מהגדול לקטן; מעבר ל-`limit` הכול מתקפל ל"אחר" */
@@ -170,15 +167,14 @@ function EventStatsContent() {
             <Empty text={t.esNoData} />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="w-full min-w-[520px] text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b border-border">
                     <th className="text-start font-medium py-2 pe-4">{t.esEvent}</th>
                     <th className="text-start font-medium py-2 pe-4">{t.esDate}</th>
                     <th className="text-start font-medium py-2 pe-4">{t.esLeads}</th>
                     <th className="text-start font-medium py-2 pe-4">{t.esQuality}</th>
-                    <th className="text-start font-medium py-2 pe-4">{t.esHandled}</th>
-                    <th className="text-start font-medium py-2">{t.esCrm}</th>
+                    <th className="text-start font-medium py-2">{t.esHandled}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -198,8 +194,7 @@ function EventStatsContent() {
                           {ev.quality}
                         </span>
                       </td>
-                      <td className="py-2.5 pe-4 tabular-nums whitespace-nowrap">{ev.handled} <span className="text-muted-foreground">({pct(ev.handled, ev.total)}%)</span></td>
-                      <td className="py-2.5 tabular-nums whitespace-nowrap">{ev.crm} <span className="text-muted-foreground">({pct(ev.crm, ev.total)}%)</span></td>
+                      <td className="py-2.5 tabular-nums whitespace-nowrap">{ev.handled} <span className="text-muted-foreground">({pct(ev.handled, ev.total)}%)</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -228,17 +223,10 @@ function EventStatsContent() {
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Tile icon={Users} label={t.esLeads} value={summary.total} />
             <Tile icon={Star} label={t.esQuality} value={summary.quality} sub={`${pct(summary.quality, summary.total)}%`} />
             <Tile icon={CheckCircle2} label={t.esHandled} value={summary.handled} sub={`${pct(summary.handled, summary.total)}%`} />
-            <Tile
-              icon={Cloud}
-              label={t.esCrm}
-              value={summary.crm}
-              sub={`${pct(summary.crm, summary.total)}%`}
-              note={summary.crmWaiting > 0 ? `${summary.crmWaiting} ${t.esCrmWaiting}` : null}
-            />
           </div>
 
           <div className="grid md:grid-cols-2 gap-x-10 gap-y-8">
@@ -269,7 +257,7 @@ function Empty({ text }) {
   );
 }
 
-function Tile({ icon: Icon, label, value, sub, note }) {
+function Tile({ icon: Icon, label, value, sub }) {
   return (
     <div className="rounded-2xl border border-border bg-secondary/40 p-4">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -280,7 +268,6 @@ function Tile({ icon: Icon, label, value, sub, note }) {
         <span className="font-display font-bold text-3xl tabular-nums text-foreground">{value}</span>
         {sub && <span className="text-sm text-muted-foreground tabular-nums">{sub}</span>}
       </div>
-      {note && <div className="mt-1 text-xs text-amber-700">{note}</div>}
     </div>
   );
 }
