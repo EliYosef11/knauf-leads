@@ -29,3 +29,17 @@ export function timeUntil(date, lang = 'he') {
   const months = Math.round(days / 30.4);
   return lang === 'he' ? `בעוד ${months} חודשים` : `in ${months} months`;
 }
+
+/**
+ * האם נציג רואה את הליד — אותו כלל כמו rep_can_see_lead ב-supabase/gdpr.sql:
+ * ליד שסומן "טופל" והמגע האחרון בו היה לפני יותר מ-REP_VISIBILITY_MONTHS חודשים גלוי למנהל בלבד.
+ * בשימוש רק ב"צפייה כמשתמש", שם הנתונים מגיעים בהרשאות מנהל והשרת לא מסנן.
+ */
+export function visibleToRep(lead) {
+  if (lead?.status !== 'טופל') return true;
+  const last = lead.updated_date || lead.created_date;
+  if (!last) return true;
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - REP_VISIBILITY_MONTHS);
+  return new Date(last) >= cutoff;
+}

@@ -70,6 +70,12 @@ npm run dev      # Vite על 5173, מדבר ישירות עם Supabase
 | `/events` `/representatives` `/campaigns` `/settings` | אדמין | ניהול |
 | `/login-log` | אדמין | יומן כניסות — סיכום לפי משתמש (כולל נציגים שלא נכנסו אף פעם) ורשימת כל הכניסות |
 
+**צפייה כמשתמש** (1.12.2026): כפתור "צפה כמשתמש" בכל שורה ב-`/representatives`. זו תצוגה בצד הלקוח בלבד — `AuthContext`
+מחזיר את המייל של הנציג ו-`isAdmin` שלו, והמסכים מתנהגים כאילו הוא מחובר; הסשן נשאר של המנהל (`realEmail` / `realIsAdmin`).
+הנתונים מגיעים בהרשאות מנהל, ולכן `MyLeads` מחיל בעצמו את כלל 6 החודשים (`visibleToRep` ב-`privacy.js`), ו**כל פעולה
+בזמן הצפייה נרשמת בשרת על שם המנהל**. הפס הצהוב (`ViewAsBanner`) מופיע בכל מסך עד ליציאה. המצב נשמר ב-sessionStorage
+ומכובד רק כשהשרת אישר שהמשתמש מנהל.
+
 ### GDPR — [supabase/gdpr.sql](supabase/gdpr.sql), [src/lib/privacy.js](src/lib/privacy.js), [docs/processors.md](docs/processors.md)
 - **מחיקה אוטומטית** 24 חודשים מהמגע האחרון (`updated_date`), cron `lead-retention` 03:00 UTC, יומן ב-`retention_log`.
   המנהל רואה בפרטי הליד את תאריך המחיקה והספירה לאחור. ליד מחוק נשאר בגיבוי עד 30 יום.

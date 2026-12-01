@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { db } from '@/api/db';
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { ArrowRight, Users, Plus, Trash2, Loader2, Check, GripVertical, Pencil, X, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Users, Plus, Trash2, Loader2, Check, GripVertical, Pencil, X, ShieldCheck, Eye } from 'lucide-react';
 import AdminGuard from '../components/admin/AdminGuard';
 import KnaufLogo from '../components/lead-form/KnaufLogo';
 import { useLang } from '../hooks/useLang';
@@ -26,7 +26,9 @@ export default function RepresentativesManager() {
 
 function RepsContent() {
   const queryClient = useQueryClient();
-  const { email: myEmail } = useAuth();
+  // realEmail: גם כשצופים כמנהל אחר, "עצמי" נשאר המנהל שבאמת מחובר
+  const { realEmail: myEmail, startViewAs } = useAuth();
+  const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [roleTitle, setRoleTitle] = useState('');
@@ -194,6 +196,10 @@ function RepsContent() {
                               isAdmin={admins.includes((rep.email || '').toLowerCase())}
                               // מנהל לא מסיר את עצמו — אחרת אפשר להישאר בלי אף מנהל
                               isSelf={(rep.email || '').toLowerCase() === (myEmail || '').toLowerCase()}
+                              onViewAs={() => {
+                                startViewAs(rep.email, admins.includes((rep.email || '').toLowerCase()));
+                                navigate('/my-leads');
+                              }}
                               adminPending={toggleAdmin.isPending}
                               onToggleAdmin={(shouldBeAdmin) =>
                                 toggleAdmin.mutate({ repEmail: rep.email.toLowerCase(), shouldBeAdmin })
@@ -217,7 +223,7 @@ function RepsContent() {
   );
 }
 
-function RepRow({ rep, onUpdate, onRemove, isAdmin, isSelf, adminPending, onToggleAdmin, t, dragHandleProps }) {
+function RepRow({ rep, onUpdate, onRemove, isAdmin, isSelf, adminPending, onToggleAdmin, onViewAs, t, dragHandleProps }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(rep.name || '');
   const [email, setEmail] = useState(rep.email || '');
@@ -300,6 +306,16 @@ function RepRow({ rep, onUpdate, onRemove, isAdmin, isSelf, adminPending, onTogg
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               {t.adminLabel}
+            </button>
+            <button
+              type="button"
+              onClick={onViewAs}
+              disabled={isSelf || !rep.email || rep.is_active === false}
+              title={t.viewAsHint}
+              className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              {t.viewAsLabel}
             </button>
             <button onClick={() => setEditing(true)} className="text-muted-foreground hover:text-primary p-1.5 rounded-md">
               <Pencil className="w-4 h-4" />
