@@ -6,8 +6,8 @@ import { useLang } from '@/hooks/useLang';
 
 /**
  * קופץ מיד אחרי שמסמנים ליד כ"טופל": המערכת הזו אינה ה-CRM, ואת הפרטים צריך להזין שם.
- * שתי תשובות — "הוזן" או "לא רלוונטי". סגירה בלי תשובה משאירה את הליד כ"טופל" בלי סימון CRM,
- * והוא ימשיך להופיע בסינון "לא הוזן ב-CRM".
+ * שתי תשובות — "הוזן" מסמן את הליד כמוזן ב-CRM; "לא רלוונטי" (וגם סגירת החלון) לא מסמן כלום:
+ * הליד נשאר "טופל" בלי סימון CRM. אין מצב שלישי ואין שדה נפרד ל"לא רלוונטי".
  */
 
 const T = {
@@ -17,7 +17,6 @@ const T = {
     question: 'האם הליד הוזן ב-CRM?',
     entered: 'הוזן ב-CRM',
     notRelevant: 'לא רלוונטי',
-    later: 'אזין מאוחר יותר',
   },
   en: {
     title: 'Enter the lead in the CRM',
@@ -25,7 +24,6 @@ const T = {
     question: 'Has the lead been entered in the CRM?',
     entered: 'Entered in CRM',
     notRelevant: 'Not relevant',
-    later: 'I will enter it later',
   },
 };
 
@@ -56,9 +54,6 @@ export default function CrmPromptDialog({ open, leadName, onEntered, onNotReleva
             {t.notRelevant}
           </Button>
         </div>
-        <button type="button" onClick={onClose} className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 justify-self-center">
-          {t.later}
-        </button>
       </DialogContent>
     </Dialog>
   );

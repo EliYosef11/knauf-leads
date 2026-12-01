@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Pencil, Check, X, Loader2, Star, CheckCircle2, Clock, Trash2, Bell, Cloud, Ban } from 'lucide-react';
+import { Pencil, Check, X, Loader2, Star, CheckCircle2, Clock, Trash2, Bell, Cloud } from 'lucide-react';
 import { invokeFunction } from '@/api/functions';
 import { db } from '@/api/db';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
@@ -64,7 +64,6 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
   const status = flags.status ?? lead.status;
   const isQuality = flags.is_quality ?? lead.is_quality;
   const crmEntered = flags.crm_entered ?? lead.crm_entered;
-  const crmNotRelevant = flags.crm_not_relevant ?? lead.crm_not_relevant;
 
   const setFlag = async (name, value, extra = {}) => {
     setSavingFlag(name);
@@ -80,19 +79,17 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
     }
   };
   const toggleQuality = () => setFlag('is_quality', !isQuality);
-  // "הוזן" ו"לא רלוונטי" לא דולקים יחד
-  const toggleCrm = () => setFlag('crm_entered', !crmEntered, { crm_not_relevant: false });
+  const toggleCrm = () => setFlag('crm_entered', !crmEntered);
   const toggleStatus = async () => {
     const becomingHandled = status !== 'טופל';
     await setFlag('status', becomingHandled ? 'טופל' : 'טרם טופל');
     // אותה שאלה שהנציג מקבל ב"הלידים שלי" כשהוא מסמן "טופל"
-    if (becomingHandled && !crmEntered && !crmNotRelevant) setAskCrm(true);
+    if (becomingHandled && !crmEntered) setAskCrm(true);
   };
+  // "לא רלוונטי" לא נשמר בשום מקום: הליד פשוט נשאר בלי סימון CRM
   const answerCrm = (answer) => {
     setAskCrm(false);
-    return answer === 'entered'
-      ? setFlag('crm_entered', true, { crm_not_relevant: false })
-      : setFlag('crm_not_relevant', true, { crm_entered: false });
+    return answer === 'entered' ? setFlag('crm_entered', true) : undefined;
   };
 
   const handleSave = async () => {
@@ -317,15 +314,13 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
                   crmEntered
                     ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-                    : crmNotRelevant
-                      ? 'bg-secondary border-border text-muted-foreground hover:border-blue-400'
-                      : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-blue-400'
+                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-blue-400'
                 }`}
               >
-                {savingFlag === 'crm_entered' || savingFlag === 'crm_not_relevant'
+                {savingFlag === 'crm_entered'
                   ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  : !crmEntered && crmNotRelevant ? <Ban className="w-3.5 h-3.5" /> : <Cloud className="w-3.5 h-3.5" />}
-                {crmEntered ? 'CRM' : crmNotRelevant ? `CRM: ${t.crmNotRelevant || 'לא רלוונטי'}` : (t.crmEntered || 'הוזן ב-CRM')}
+                  : <Cloud className="w-3.5 h-3.5" />}
+                {crmEntered ? 'CRM' : (t.crmEntered || 'הוזן ב-CRM')}
               </button>
               <button
                 type="button"

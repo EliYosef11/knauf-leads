@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { ArrowRight, Star, CheckCircle2, Clock, Loader2, Phone, Mail, Cloud, Download, ArrowLeftRight, LayoutList, Rows3, HelpCircle, Ban } from 'lucide-react';
+import { ArrowRight, Star, CheckCircle2, Clock, Loader2, Phone, Mail, Cloud, Download, ArrowLeftRight, LayoutList, Rows3, HelpCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import KnaufLogo from '../components/lead-form/KnaufLogo';
 import { useLang } from '../hooks/useLang';
@@ -102,8 +102,7 @@ function MyLeadsContent() {
       if (filterQuality === 'quality' && !l.is_quality) return false;
       if (filterQuality === 'not_quality' && l.is_quality) return false;
       if (filterCrm === 'crm' && !l.crm_entered) return false;
-      // "לא הוזן" = מחכה להזנה. ליד שסומן "לא רלוונטי" כבר לא מחכה.
-      if (filterCrm === 'not_crm' && (l.crm_entered || l.crm_not_relevant)) return false;
+      if (filterCrm === 'not_crm' && l.crm_entered) return false;
       return true;
     });
   }, [leads, selectedEvent, filterStatus, filterQuality, filterCrm]);
@@ -114,7 +113,7 @@ function MyLeadsContent() {
       l.full_name, l.phone, l.email, l.company, l.city, l.role,
       l.event_name, l.status,
       l.is_quality ? 'כן' : 'לא',
-      l.crm_entered ? 'כן' : l.crm_not_relevant ? 'לא רלוונטי' : 'לא',
+      l.crm_entered ? 'כן' : 'לא',
       l.created_date ? format(new Date(l.created_date), 'dd/MM/yyyy') : '',
       l.lead_summary || ''
     ]);
@@ -349,11 +348,6 @@ function MyLeadsList({ leads, t, onSelect }) {
                       <Cloud className="w-3 h-3" />CRM
                     </span>
                   )}
-                  {!lead.crm_entered && lead.crm_not_relevant && (
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground bg-secondary border border-border px-2 py-0.5 rounded-full">
-                      <Ban className="w-3 h-3" />{t.crmNotRelevant}
-                    </span>
-                  )}
                 </td>
               </tr>
             ))}
@@ -379,16 +373,14 @@ function LeadCard({ lead, t, selectedRep, tourTarget = false }) {
   const toggleStatus = async () => {
     const becomingHandled = lead.status !== 'טופל';
     await update({ status: becomingHandled ? 'טופל' : 'טרם טופל' });
-    // סומן כטופל ועוד לא נקבע מה עם ה-CRM — שואלים עכשיו, כשהנציג עוד בליד
-    if (becomingHandled && !lead.crm_entered && !lead.crm_not_relevant) setAskCrm(true);
+    // סומן כטופל ועוד לא הוזן ב-CRM — שואלים עכשיו, כשהנציג עוד בליד
+    if (becomingHandled && !lead.crm_entered) setAskCrm(true);
   };
-  // "הוזן" ו"לא רלוונטי" לא דולקים יחד
-  const toggleCrm = () => update({ crm_entered: !lead.crm_entered, crm_not_relevant: false });
+  const toggleCrm = () => update({ crm_entered: !lead.crm_entered });
+  // "לא רלוונטי" לא נשמר בשום מקום: הליד פשוט נשאר בלי סימון CRM
   const answerCrm = async (answer) => {
     setAskCrm(false);
-    await update(answer === 'entered'
-      ? { crm_entered: true, crm_not_relevant: false }
-      : { crm_entered: false, crm_not_relevant: true });
+    if (answer === 'entered') await update({ crm_entered: true });
   };
 
   return (
@@ -448,13 +440,11 @@ function LeadCard({ lead, t, selectedRep, tourTarget = false }) {
              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                lead.crm_entered
                  ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-                 : lead.crm_not_relevant
-                   ? 'bg-secondary border-border text-muted-foreground hover:border-blue-400'
-                   : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-blue-400'
+                 : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-blue-400'
              }`}
            >
-             {!lead.crm_entered && lead.crm_not_relevant ? <Ban className="w-3.5 h-3.5" /> : <Cloud className="w-3.5 h-3.5" />}
-             {lead.crm_entered ? 'CRM' : lead.crm_not_relevant ? `CRM: ${t.crmNotRelevant}` : t.crmEntered}
+             <Cloud className="w-3.5 h-3.5" />
+             {lead.crm_entered ? 'CRM' : t.crmEntered}
            </button>
            <button
              onClick={toggleStatus}

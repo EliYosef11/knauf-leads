@@ -36,8 +36,8 @@ function summarize(leads) {
   const quality = leads.filter((l) => l.is_quality).length;
   const handled = leads.filter((l) => l.status === 'טופל').length;
   const crm = leads.filter((l) => l.crm_entered).length;
-  // "ממתינים" = טופלו, ועדיין לא הוזנו ולא סומנו כלא רלוונטיים
-  const crmWaiting = leads.filter((l) => l.status === 'טופל' && !l.crm_entered && !l.crm_not_relevant).length;
+  // טופלו ולא סומנו כמוזנים — כולל לידים שאין מה להזין עליהם ("לא רלוונטי" אינו נשמר)
+  const crmWaiting = leads.filter((l) => l.status === 'טופל' && !l.crm_entered).length;
   const consent = leads.filter((l) => l.marketing_consent).length;
   return { total, quality, handled, crm, crmWaiting, consent };
 }

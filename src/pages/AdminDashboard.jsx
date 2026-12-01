@@ -142,7 +142,7 @@ function DashboardContent() {
       l.full_name || '', l.phone || '', l.email || '', l.company || '', l.city || '',
       l.role || '', (l.interests || []).join('; '),
       l.event_name || '', l.assigned_to || '',
-      l.status || '', l.is_quality ? 'כן' : 'לא', l.crm_entered ? 'כן' : l.crm_not_relevant ? 'לא רלוונטי' : 'לא',
+      l.status || '', l.is_quality ? 'כן' : 'לא', l.crm_entered ? 'כן' : 'לא',
       l.created_date ? format(new Date(l.created_date), 'dd/MM/yyyy HH:mm') : ''
     ]);
     const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
