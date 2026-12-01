@@ -12,7 +12,10 @@ import RepresentativesManager from './pages/RepresentativesManager';
 import MyLeads from './pages/MyLeads';
 import CampaignsManager from './pages/CampaignsManager';
 import Login from './pages/Login';
+import LoginLog from './pages/LoginLog';
+import EventStats from './pages/EventStats';
 import RequireAuth from '@/components/auth/RequireAuth';
+import ViewAsBanner from '@/components/auth/ViewAsBanner';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth } = useAuth();
@@ -27,6 +30,8 @@ const AuthenticatedApp = () => {
   }
 
   return (
+    <>
+    <ViewAsBanner />
     <Routes>
       <Route path="/" element={<RequireAuth><LeadForm /></RequireAuth>} />
       <Route path="/admin" element={<AdminDashboard />} />
@@ -35,9 +40,12 @@ const AuthenticatedApp = () => {
       <Route path="/representatives" element={<RepresentativesManager />} />
       <Route path="/my-leads" element={<MyLeads />} />
       <Route path="/campaigns" element={<CampaignsManager />} />
+      <Route path="/login-log" element={<LoginLog />} />
+      <Route path="/event-stats" element={<EventStats />} />
       <Route path="/login" element={<Login />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
+    </>
   );
 };
 

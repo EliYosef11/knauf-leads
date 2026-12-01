@@ -5,12 +5,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Pencil, Check, X, Loader2, Star, CheckCircle2, Clock, Trash2, Bell } from 'lucide-react';
+import { Pencil, Check, X, Loader2, Star, CheckCircle2, Clock, Trash2, Bell, Cloud } from 'lucide-react';
 import { invokeFunction } from '@/api/functions';
 import { db } from '@/api/db';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import InterestSelector from '../lead-form/InterestSelector';
 import LeadThread from '../lead-form/LeadThread';
+import CrmPromptDialog from '../lead-form/CrmPromptDialog';
 import { deletionDate, timeUntil, RETENTION_MONTHS } from '@/lib/privacy';
 import { Trash2 as TrashIcon } from 'lucide-react';
 
@@ -24,6 +25,11 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSendingReminder, setIsSendingReminder] = useState(false);
   const [reminderSent, setReminderSent] = useState(false);
+  // סימון "טופל" / "איכותי" על ידי המנהל. ה-lead שמגיע מהדף הוא צילום מרגע הפתיחה,
+  // ולכן השינוי נשמר כאן כדי שהכפתור יתעדכן מיד, בלי לחכות לטעינה מחדש של הרשימה.
+  const [flags, setFlags] = useState({});
+  const [savingFlag, setSavingFlag] = useState(null);
+  const [askCrm, setAskCrm] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: representatives = [] } = useQuery({
@@ -48,15 +54,70 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
       setIsEditing(false);
       setConfirmDelete(false);
       setIsDeleting(false);
+      setFlags({});
+      setAskCrm(false);
     }
   }, [lead]);
 
   if (!lead) return null;
 
+  const status = flags.status ?? lead.status;
+  const isQuality = flags.is_quality ?? lead.is_quality;
+  const crmEntered = flags.crm_entered ?? lead.crm_entered;
+
+  const setFlag = async (name, value, extra = {}) => {
+    setSavingFlag(name);
+    try {
+      const patch = { [name]: value, ...extra };
+      await db.Lead.update(lead.id, patch);
+      setFlags((prev) => ({ ...prev, ...patch }));
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setSavingFlag(null);
+    }
+  };
+  const toggleQuality = () => setFlag('is_quality', !isQuality);
+  const toggleCrm = () => setFlag('crm_entered', !crmEntered);
+  const toggleStatus = async () => {
+    const becomingHandled = status !== 'טופל';
+    await setFlag('status', becomingHandled ? 'טופל' : 'טרם טופל');
+    // אותה שאלה שהנציג מקבל ב"הלידים שלי" כשהוא מסמן "טופל"
+    if (becomingHandled && !crmEntered) setAskCrm(true);
+  };
+  // "לא רלוונטי" לא נשמר בשום מקום: הליד פשוט נשאר בלי סימון CRM
+  const answerCrm = (answer) => {
+    setAskCrm(false);
+    return answer === 'entered' ? setFlag('crm_entered', true) : undefined;
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await db.Lead.update(lead.id, formData);
+      // שינוי הנציג המטפל הוא העברת ליד, לא עריכת שדה: ההרשאות והמסך "הלידים שלי" נשענים על
+      // assigned_email ולא על השם. עד 1.12.2026 נשמר כאן רק השם, והליד נשאר אצל הנציג הקודם
+      // בזמן שלוח הניהול הציג את החדש. לכן שומרים את שאר השדות, ואת ההעברה עושים דרך
+      // transfer-lead — שמעדכן שם ומייל יחד, רושם בהיסטוריית ההעברות ומודיע לנציג החדש.
+      const { assigned_to: newRepName, ...fields } = formData;
+      const newRep = representatives.find(r => r.name === newRepName);
+      const repChanged = Boolean(newRep) && newRepName !== (lead.assigned_to || '');
+
+      await db.Lead.update(lead.id, repChanged ? fields : formData);
+
+      if (repChanged) {
+        const { data, error } = await invokeFunction('transferLead', {
+          lead_id: lead.id,
+          from_rep: lead.assigned_to || '—',
+          to_rep: newRep.name,
+          to_email: newRep.email || '',
+          reason: 'הועבר על ידי מנהל',
+        });
+        // אם הפונקציה נכשלה — לפחות לא להשאיר שם ומייל שסותרים זה את זה
+        if (error || data?.error) {
+          await db.Lead.update(lead.id, { assigned_to: newRep.name, assigned_email: newRep.email || '' });
+        }
+      }
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       setIsEditing(false);
     } catch (e) {
@@ -87,6 +148,14 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
   };
 
   return (
+    <>
+    <CrmPromptDialog
+      open={askCrm}
+      leadName={lead.full_name}
+      onEntered={() => answerCrm('entered')}
+      onNotRelevant={() => answerCrm('not_relevant')}
+      onClose={() => setAskCrm(false)}
+    />
     <Dialog open={!!lead} onOpenChange={(o) => {
       if (!o) {
         setIsEditing(false);
@@ -219,21 +288,57 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
                 </div>
               </div>
             )}
-            <div className="flex flex-wrap gap-3 pt-1 items-center">
-              {lead.is_quality && (
-                <span className="inline-flex items-center gap-1.5 text-xs bg-amber-50 border border-amber-200 text-amber-700 px-2.5 py-1 rounded-full">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />{t.labelQualityLead || 'ליד איכותי'}
-                </span>
-              )}
-              <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border ${
-                lead.status === 'טופל'
-                  ? 'bg-green-50 border-green-200 text-green-700'
-                  : 'bg-secondary border-border text-muted-foreground'
-              }`}>
-                {lead.status === 'טופל' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                {lead.status === 'טופל' ? (t.statusDone || 'טופל') : (t.statusPending || 'טרם טופל')}
-              </span>
-              {lead.status !== 'טופל' && lead.assigned_email && (
+            <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide pt-1">עדכן את הליד:</div>
+            <div className="flex flex-wrap gap-3 items-center">
+              <button
+                type="button"
+                onClick={toggleQuality}
+                disabled={savingFlag !== null}
+                aria-pressed={Boolean(isQuality)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                  isQuality
+                    ? 'bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100'
+                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-amber-300'
+                }`}
+              >
+                {savingFlag === 'is_quality'
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  : <Star className={`w-3.5 h-3.5 ${isQuality ? 'fill-amber-400 text-amber-400' : ''}`} />}
+                {t.labelQualityLead || 'ליד איכותי'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleCrm}
+                disabled={savingFlag !== null}
+                aria-pressed={Boolean(crmEntered)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                  crmEntered
+                    ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
+                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-blue-400'
+                }`}
+              >
+                {savingFlag === 'crm_entered'
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  : <Cloud className="w-3.5 h-3.5" />}
+                {crmEntered ? 'CRM' : (t.crmEntered || 'הוזן ב-CRM')}
+              </button>
+              <button
+                type="button"
+                onClick={toggleStatus}
+                disabled={savingFlag !== null}
+                aria-pressed={status === 'טופל'}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                  status === 'טופל'
+                    ? 'bg-green-50 border-green-300 text-green-700 hover:bg-green-100'
+                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-green-300'
+                }`}
+              >
+                {savingFlag === 'status'
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  : status === 'טופל' ? <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> : <Clock className="w-3.5 h-3.5" />}
+                {status === 'טופל' ? (t.statusDone || 'טופל') : (t.statusPending || 'טרם טופל')}
+              </button>
+              {status !== 'טופל' && lead.assigned_email && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -337,6 +442,7 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
         )}
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 

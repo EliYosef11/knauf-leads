@@ -13,14 +13,16 @@ import { useLang } from '../hooks/useLang';
 import { translations } from '../lib/i18n';
 import LangToggle from '../components/LangToggle';
 import TransferLeadDialog from '../components/lead-form/TransferLeadDialog';
+import CrmPromptDialog from '../components/lead-form/CrmPromptDialog';
 import LeadThread from '../components/lead-form/LeadThread';
 import QuickTour from '../components/tour/QuickTour';
 import { useAuth } from '@/lib/AuthContext';
 import LoginCard from '@/components/auth/LoginCard';
 import UserBadge from '@/components/auth/UserBadge';
+import { visibleToRep } from '@/lib/privacy';
 
 function MyLeadsContent() {
-  const { email } = useAuth();
+  const { email, viewingAs } = useAuth();
   const [selectedEvent, setSelectedEvent] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterQuality, setFilterQuality] = useState('all');
@@ -40,7 +42,8 @@ function MyLeadsContent() {
   const t = translations[lang];
 
   // הסיור המודרך נפתח לבד בכניסה הראשונה (לכל משתמש, במכשיר הזה); אפשר לפתוח שוב מכפתור ה-?
-  const tourKey = `knauf_tour_my_leads_v1:${(email || '').toLowerCase()}`;
+  // v2 (1.12.2026): נוספה ההערה על ה-CRM, ולכן הסיור מוצג פעם נוספת גם למי שכבר סגר את v1
+  const tourKey = `knauf_tour_my_leads_v2:${(email || '').toLowerCase()}`;
   const [tourOpen, setTourOpen] = useState(false);
   const closeTour = (dontShowAgain) => {
     setTourOpen(false);
@@ -68,12 +71,16 @@ function MyLeadsContent() {
   // ה-RLS כבר מגביל נציג ללידים שלו; למנהל הוא מחזיר הכל, ולכן מסננים כאן
   // כדי שגם מנהל יראה במסך הזה רק את הלידים המשויכים אליו
   const leads = useMemo(
-    () => allLeads.filter(l => (l.assigned_email || '').toLowerCase() === (email || '').toLowerCase()),
-    [allLeads, email],
+    () => allLeads.filter(l =>
+      (l.assigned_email || '').toLowerCase() === (email || '').toLowerCase()
+      // בצפייה כמשתמש הנתונים מגיעים בהרשאות מנהל, ולכן מחילים כאן את מה שהשרת מסתיר מהנציג
+      && (!viewingAs || visibleToRep(l))),
+    [allLeads, email, viewingAs],
   );
 
   useEffect(() => {
-    if (isLoading || !email) return;
+    // מנהל שצופה כמשתמש לא צריך את הסיור של הנציג בכל פעם שהוא עובר בין נציגים
+    if (isLoading || !email || viewingAs) return;
     try {
       if (localStorage.getItem(tourKey) !== 'done') {
         // רגע אחרי הרינדור, כדי שהכרטיס הראשון כבר יהיה במסך
@@ -82,7 +89,7 @@ function MyLeadsContent() {
       }
     } catch { /* מצב פרטי — פשוט לא מציגים */ }
     return undefined;
-  }, [isLoading, email, tourKey]);
+  }, [isLoading, email, tourKey, viewingAs]);
 
   const availableEvents = useMemo(() => {
     return Array.from(new Set(leads.map(l => l.event_name).filter(Boolean))).sort();
@@ -277,6 +284,7 @@ function MyLeadsContent() {
           { target: 'view', title: t.tourViewTitle, body: t.tourViewBody },
           { target: 'summary', title: t.tourSummaryTitle, body: t.tourSummaryBody },
           { target: 'actions', title: t.tourActionsTitle, body: t.tourActionsBody },
+          { title: t.tourCrmTitle, note: t.tourCrmNote, body: t.tourCrmBody },
           { target: 'thread', title: t.tourThreadTitle, body: t.tourThreadBody },
           { title: t.tourDoneTitle, body: t.tourDoneBody },
         ]}
@@ -359,11 +367,31 @@ function LeadCard({ lead, t, selectedRep, tourTarget = false }) {
     queryClient.invalidateQueries({ queryKey: ['my-leads'] });
   };
 
+  const [askCrm, setAskCrm] = useState(false);
+
   const toggleQuality = () => update({ is_quality: !lead.is_quality });
-  const toggleStatus = () => update({ status: lead.status === 'טופל' ? 'טרם טופל' : 'טופל' });
+  const toggleStatus = async () => {
+    const becomingHandled = lead.status !== 'טופל';
+    await update({ status: becomingHandled ? 'טופל' : 'טרם טופל' });
+    // סומן כטופל ועוד לא הוזן ב-CRM — שואלים עכשיו, כשהנציג עוד בליד
+    if (becomingHandled && !lead.crm_entered) setAskCrm(true);
+  };
+  const toggleCrm = () => update({ crm_entered: !lead.crm_entered });
+  // "לא רלוונטי" לא נשמר בשום מקום: הליד פשוט נשאר בלי סימון CRM
+  const answerCrm = async (answer) => {
+    setAskCrm(false);
+    if (answer === 'entered') await update({ crm_entered: true });
+  };
 
   return (
     <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+      <CrmPromptDialog
+        open={askCrm}
+        leadName={lead.full_name}
+        onEntered={() => answerCrm('entered')}
+        onNotRelevant={() => answerCrm('not_relevant')}
+        onClose={() => setAskCrm(false)}
+      />
       <div className="flex items-start justify-between gap-3 flex-wrap">
        <div className="flex-1">
          <div className="flex items-center gap-2 flex-wrap">
@@ -408,7 +436,7 @@ function LeadCard({ lead, t, selectedRep, tourTarget = false }) {
              {t.qualityLead}
            </button>
            <button
-             onClick={() => update({ crm_entered: !lead.crm_entered })}
+             onClick={toggleCrm}
              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                lead.crm_entered
                  ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'

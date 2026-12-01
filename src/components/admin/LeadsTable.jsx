@@ -176,6 +176,7 @@ function LeadsRows({ leads, onSelect, t, dir = 'rtl' }) {
                   <Cloud className="w-3 h-3" />CRM
                 </span>
               )}
+
             </td>
             <td className="px-3 py-4 w-1 whitespace-nowrap">
               <button

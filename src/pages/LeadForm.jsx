@@ -93,6 +93,10 @@ export default function LeadForm() {
       setError(t.errorRequired);
       return;
     }
+    if (!form.role) {
+      setError(t.errorRole);
+      return;
+    }
     if (!form.assigned_to) {
       setError(t.errorRep);
       return;
@@ -298,7 +302,7 @@ export default function LeadForm() {
               </Field>
             </div>
 
-            <Field label={t.role}>
+            <Field label={t.role} required>
               <Select value={form.role} onValueChange={(v) => update('role', v)}>
                 <SelectTrigger className="h-12 text-base text-right" dir={t.dir}>
                   <SelectValue placeholder={t.rolePlaceholder} />
