@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Pencil, Check, X, Loader2, Star, CheckCircle2, Clock, Trash2, Bell } from 'lucide-react';
+import { Pencil, Check, X, Loader2, Star, CheckCircle2, Clock, Trash2, Bell, Cloud } from 'lucide-react';
 import { invokeFunction } from '@/api/functions';
 import { db } from '@/api/db';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
@@ -60,6 +60,7 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
 
   const status = flags.status ?? lead.status;
   const isQuality = flags.is_quality ?? lead.is_quality;
+  const crmEntered = flags.crm_entered ?? lead.crm_entered;
 
   const setFlag = async (name, value) => {
     setSavingFlag(name);
@@ -74,6 +75,7 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
     }
   };
   const toggleQuality = () => setFlag('is_quality', !isQuality);
+  const toggleCrm = () => setFlag('crm_entered', !crmEntered);
   const toggleStatus = () => setFlag('status', status === 'טופל' ? 'טרם טופל' : 'טופל');
 
   const handleSave = async () => {
@@ -281,6 +283,22 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
                   ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   : <Star className={`w-3.5 h-3.5 ${isQuality ? 'fill-amber-400 text-amber-400' : ''}`} />}
                 {t.labelQualityLead || 'ליד איכותי'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleCrm}
+                disabled={savingFlag !== null}
+                aria-pressed={Boolean(crmEntered)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
+                  crmEntered
+                    ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
+                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-blue-400'
+                }`}
+              >
+                {savingFlag === 'crm_entered'
+                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  : <Cloud className="w-3.5 h-3.5" />}
+                {crmEntered ? 'CRM' : (t.crmEntered || 'הוזן ב-CRM')}
               </button>
               <button
                 type="button"
