@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -98,7 +98,16 @@ export default function QuickTour({ open, steps, onClose, t }) {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{current.body}</p>
+        {/* הערה מודגשת — לדבר שאסור לפספס (למשל: המערכת אינה מחליפה את ה-CRM) */}
+        {current.note && (
+          <div className="mb-3 flex items-start gap-2.5 rounded-xl border-2 border-amber-400 bg-amber-50 px-3.5 py-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <p className="text-sm font-bold text-amber-950 leading-snug">{current.note}</p>
+          </div>
+        )}
+        {current.body && (
+          <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{current.body}</p>
+        )}
 
         <div className="mt-4 flex items-center justify-between gap-3">
           <span className="text-[11px] text-muted-foreground tabular-nums">{index + 1} / {visibleSteps.length}</span>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
-import { FileText, Star, CheckCircle2, Clock, Cloud, ChevronDown, ChevronLeft } from 'lucide-react';
+import { FileText, Star, CheckCircle2, Clock, Cloud, ChevronDown, ChevronLeft, Ban } from 'lucide-react';
 
 export default function LeadsTable({ leads, onSelect, t, events = [], openGroups = {}, onToggleGroup, dir = 'rtl' }) {
   const [openDays, setOpenDays] = useState({});
@@ -174,6 +174,11 @@ function LeadsRows({ leads, onSelect, t, dir = 'rtl' }) {
               {lead.crm_entered && (
                 <span className="inline-flex items-center gap-1 text-xs text-white bg-blue-600 border border-blue-600 px-2 py-0.5 rounded-full">
                   <Cloud className="w-3 h-3" />CRM
+                </span>
+              )}
+              {!lead.crm_entered && lead.crm_not_relevant && (
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground bg-secondary border border-border px-2 py-0.5 rounded-full">
+                  <Ban className="w-3 h-3" />{t?.crmNotRelevant || 'לא רלוונטי'}
                 </span>
               )}
             </td>

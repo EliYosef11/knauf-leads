@@ -5,12 +5,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Pencil, Check, X, Loader2, Star, CheckCircle2, Clock, Trash2, Bell, Cloud } from 'lucide-react';
+import { Pencil, Check, X, Loader2, Star, CheckCircle2, Clock, Trash2, Bell, Cloud, Ban } from 'lucide-react';
 import { invokeFunction } from '@/api/functions';
 import { db } from '@/api/db';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import InterestSelector from '../lead-form/InterestSelector';
 import LeadThread from '../lead-form/LeadThread';
+import CrmPromptDialog from '../lead-form/CrmPromptDialog';
 import { deletionDate, timeUntil, RETENTION_MONTHS } from '@/lib/privacy';
 import { Trash2 as TrashIcon } from 'lucide-react';
 
@@ -28,6 +29,7 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
   // ולכן השינוי נשמר כאן כדי שהכפתור יתעדכן מיד, בלי לחכות לטעינה מחדש של הרשימה.
   const [flags, setFlags] = useState({});
   const [savingFlag, setSavingFlag] = useState(null);
+  const [askCrm, setAskCrm] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: representatives = [] } = useQuery({
@@ -53,6 +55,7 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
       setConfirmDelete(false);
       setIsDeleting(false);
       setFlags({});
+      setAskCrm(false);
     }
   }, [lead]);
 
@@ -61,12 +64,14 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
   const status = flags.status ?? lead.status;
   const isQuality = flags.is_quality ?? lead.is_quality;
   const crmEntered = flags.crm_entered ?? lead.crm_entered;
+  const crmNotRelevant = flags.crm_not_relevant ?? lead.crm_not_relevant;
 
-  const setFlag = async (name, value) => {
+  const setFlag = async (name, value, extra = {}) => {
     setSavingFlag(name);
     try {
-      await db.Lead.update(lead.id, { [name]: value });
-      setFlags((prev) => ({ ...prev, [name]: value }));
+      const patch = { [name]: value, ...extra };
+      await db.Lead.update(lead.id, patch);
+      setFlags((prev) => ({ ...prev, ...patch }));
       queryClient.invalidateQueries({ queryKey: ['leads'] });
     } catch (e) {
       console.error(e);
@@ -75,8 +80,20 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
     }
   };
   const toggleQuality = () => setFlag('is_quality', !isQuality);
-  const toggleCrm = () => setFlag('crm_entered', !crmEntered);
-  const toggleStatus = () => setFlag('status', status === 'טופל' ? 'טרם טופל' : 'טופל');
+  // "הוזן" ו"לא רלוונטי" לא דולקים יחד
+  const toggleCrm = () => setFlag('crm_entered', !crmEntered, { crm_not_relevant: false });
+  const toggleStatus = async () => {
+    const becomingHandled = status !== 'טופל';
+    await setFlag('status', becomingHandled ? 'טופל' : 'טרם טופל');
+    // אותה שאלה שהנציג מקבל ב"הלידים שלי" כשהוא מסמן "טופל"
+    if (becomingHandled && !crmEntered && !crmNotRelevant) setAskCrm(true);
+  };
+  const answerCrm = (answer) => {
+    setAskCrm(false);
+    return answer === 'entered'
+      ? setFlag('crm_entered', true, { crm_not_relevant: false })
+      : setFlag('crm_not_relevant', true, { crm_entered: false });
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -134,6 +151,14 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
   };
 
   return (
+    <>
+    <CrmPromptDialog
+      open={askCrm}
+      leadName={lead.full_name}
+      onEntered={() => answerCrm('entered')}
+      onNotRelevant={() => answerCrm('not_relevant')}
+      onClose={() => setAskCrm(false)}
+    />
     <Dialog open={!!lead} onOpenChange={(o) => {
       if (!o) {
         setIsEditing(false);
@@ -292,13 +317,15 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-60 ${
                   crmEntered
                     ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-                    : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-blue-400'
+                    : crmNotRelevant
+                      ? 'bg-secondary border-border text-muted-foreground hover:border-blue-400'
+                      : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-blue-400'
                 }`}
               >
-                {savingFlag === 'crm_entered'
+                {savingFlag === 'crm_entered' || savingFlag === 'crm_not_relevant'
                   ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  : <Cloud className="w-3.5 h-3.5" />}
-                {crmEntered ? 'CRM' : (t.crmEntered || 'הוזן ב-CRM')}
+                  : !crmEntered && crmNotRelevant ? <Ban className="w-3.5 h-3.5" /> : <Cloud className="w-3.5 h-3.5" />}
+                {crmEntered ? 'CRM' : crmNotRelevant ? `CRM: ${t.crmNotRelevant || 'לא רלוונטי'}` : (t.crmEntered || 'הוזן ב-CRM')}
               </button>
               <button
                 type="button"
@@ -420,6 +447,7 @@ export default function LeadDetailsDialog({ lead, onClose, t = {} }) {
         )}
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 

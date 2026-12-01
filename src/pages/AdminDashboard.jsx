@@ -5,7 +5,7 @@ import { db } from '@/api/db';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Download, Settings, ArrowRight, Users, Calendar, TrendingUp, Loader2, UserCog, Star, CalendarDays, FileText, FileSpreadsheet, History } from 'lucide-react';
+import { Search, Download, Settings, ArrowRight, Users, Calendar, TrendingUp, Loader2, UserCog, Star, CalendarDays, FileText, FileSpreadsheet, History, BarChart3 } from 'lucide-react';
 import { format, startOfDay, endOfDay, isAfter, isBefore } from 'date-fns';
 import { jsPDF } from 'jspdf';
 
@@ -142,7 +142,7 @@ function DashboardContent() {
       l.full_name || '', l.phone || '', l.email || '', l.company || '', l.city || '',
       l.role || '', (l.interests || []).join('; '),
       l.event_name || '', l.assigned_to || '',
-      l.status || '', l.is_quality ? 'כן' : 'לא', l.crm_entered ? 'כן' : 'לא',
+      l.status || '', l.is_quality ? 'כן' : 'לא', l.crm_entered ? 'כן' : l.crm_not_relevant ? 'לא רלוונטי' : 'לא',
       l.created_date ? format(new Date(l.created_date), 'dd/MM/yyyy HH:mm') : ''
     ]);
     const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -253,6 +253,12 @@ function DashboardContent() {
               <Button variant="outline" size="sm" className="gap-1.5 text-white border-white/30 hover:bg-white/10">
                 <UserCog className="w-4 h-4" />
                 <span>{t.representatives}</span>
+              </Button>
+            </Link>
+            <Link to="/event-stats">
+              <Button variant="outline" size="sm" className="gap-1.5 text-white border-white/30 hover:bg-white/10">
+                <BarChart3 className="w-4 h-4" />
+                <span>{t.eventStats}</span>
               </Button>
             </Link>
             <Link to="/login-log">
